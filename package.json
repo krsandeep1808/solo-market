@@ -1,0 +1,43 @@
+{
+  "name": "solo-marketplace",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "db:reset": "tsx server/db/reset.ts",
+    "db:seed": "tsx server/db/seed.ts",
+    "build:web": "vite build web",
+    "start": "tsx server/cluster.ts",
+    "dev": "npm run build:web && npm start",
+    "load": "tsx loadgen/run.ts",
+    "test": "playwright test",
+    "typecheck": "tsc --noEmit",
+    "start:single": "tsx server/index.ts",
+    "setup": "npm run db:reset && npm run db:seed && npm run build:web",
+    "db:migrate": "tsx server/db/migrate.ts"
+  },
+  "dependencies": {
+    "@fastify/static": "^8.0.0",
+    "@fontsource-variable/fraunces": "^5.3.1",
+    "@fontsource-variable/inter": "^5.3.1",
+    "fastify": "^5.0.0",
+    "pg": "^8.13.0",
+    "react": "^18.3.1",
+    "react-dom": "^18.3.1",
+    "react-router-dom": "^6.28.0",
+    "undici": "^7.0.0",
+    "tsx": "^4.19.2"
+  },
+  "devDependencies": {
+    "@playwright/test": "^1.49.0",
+    "@types/node": "^22.10.0",
+    "@types/pg": "^8.11.10",
+    "@types/react": "^18.3.12",
+    "@types/react-dom": "^18.3.1",
+    "@vitejs/plugin-react": "^4.3.4",
+    "typescript": "^5.7.2",
+    "vite": "^6.0.0"
+  },
+  "engines": {
+    "node": ">=22"
+  }
+}
