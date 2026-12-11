@@ -1,10 +1,78 @@
-# Solo Market — a marketplace on PostgreSQL
+# Solo Market
 
-Shoppers browse shops, search, fill a cart and pay with a simulated card. Sellers sign up, open a shop, list products and get paid out. An admin approves shops, watches analytics and checks that the books balance to the cent. A load generator runs 2,000 simulated shoppers against all of it.
+A multi-seller marketplace built on PostgreSQL. Shoppers browse independent shops, search, fill one cart and check out with a simulated card. Sellers open a shop, list products and get paid out. An admin approves shops, watches analytics and checks that the books balance to the cent. A load generator runs 2,000 simulated shoppers against the whole thing.
 
-**Stack:** Node 22 + TypeScript, Fastify, PostgreSQL 16, React + Vite, Playwright.
+**Live demo:** https://solo-market-nag8.onrender.com
+*(Free hosting: the first visit after 15 idle minutes takes about 50 seconds to wake the server.)*
 
-## Run it
+![Home page](docs/home.png)
+
+## Features
+
+**Shoppers**
+- Browse shops and products, with in-stock items first and a mix of shops on the home page
+- Full-text search with category shortcuts
+- One cart across many shops, with quantity controls and live totals
+- Simulated card checkout with clear errors for declined cards and sold-out items
+- Order confirmation page
+
+**Sellers**
+- Self-service onboarding: create an account, name the shop, add a payout account
+- Add products, restock, hide or show listings
+- Dashboard with available balance, gross sales, platform fees, units and orders
+- One-click payout of the full balance
+
+**Admin** (password protected)
+- Approve, suspend or re-approve shops; new shops stay hidden until approved
+- Live reconciliation panel that checks 7 money and stock rules
+- Analytics: shopping funnel, sales by shop, top products
+
+**Everywhere**
+- Responsive layout for desktop and mobile
+- Payments are simulated; no real card is ever charged
+
+| Product page | Seller dashboard |
+|---|---|
+| ![Product](docs/product.png) | ![Seller](docs/seller.png) |
+
+| Admin | Mobile cart |
+|---|---|
+| ![Admin](docs/admin.png) | ![Mobile cart](docs/mobile-cart.png) |
+
+## Tech stack
+
+| Layer | Choice |
+|---|---|
+| API | Node 22, TypeScript, Fastify, run as a Node cluster |
+| Database | PostgreSQL 16 (double-entry ledger, a PL/pgSQL checkout function, full-text search) |
+| Web app | React 18, React Router, Vite |
+| Tests | Playwright (API tests, plus UI tests on desktop and mobile viewports) |
+| Load testing | Custom generator built on undici |
+| Hosting | Render (web service + managed Postgres) via `render.yaml` |
+
+## How the hard parts work
+
+**Stock never oversells.** Checkout runs one Postgres function, `place_order()`, in a single round trip. It locks the cart's product rows in id order, so two checkouts can't deadlock. It then re-checks stock and only then subtracts it. If any line is short, nothing is written. The `stock` column also has `CHECK (stock >= 0)` as a final guard. It uses `FOR NO KEY UPDATE`, so shoppers adding the same product to their carts aren't blocked while a checkout holds the row.
+
+**Payouts reconcile to the cent.** All money is stored as integer cents, never floats. Every sale writes double-entry ledger rows that add up to zero: `customer_payments` (−total), `platform_fees` (+fee) and `seller:<id>` (+net). The fee is floor(10% of each line) and the seller gets the rest, so fee + net always equals the line. A payout locks the shop row, so two payout clicks can't both pay, and moves the whole balance to `payouts_sent`. `GET /api/admin/reconcile` checks 7 rules. Among them: every seller's ledger balance equals earnings minus payouts, and every product's stock equals units received minus units sold.
+
+**No double charges.** Each checkout carries an idempotency key with a unique constraint. A retry or double-click returns the original order.
+
+**Speed.** Analytics events are buffered and written once a second in a single insert. Cart writes use a separate connection pool that doesn't wait for the disk flush on commit. Losing the last few cart edits in a crash is acceptable; orders, payments and payouts always flush.
+
+## Results
+
+Measured on a Windows laptop, with the load generator, API and Postgres on the same machine:
+
+| Check | Result |
+|---|---|
+| 2,000 simulated shoppers, ≤1,000 connections per generator process | ✅ 2 processes × 1,000 connections, all 2,000 shoppers active |
+| p95 latency under 200 ms | ✅ **p95 33 ms** (p50 7 ms, about 2,160 requests/s, 0 network errors, 0 server errors) |
+| Stock never oversells | ✅ a scarce 40-unit product sold exactly 40 under load; race tests (e.g. 40 buyers for 10 units → exactly 10 win) |
+| Payouts reconcile to the cent | ✅ all 7 checks pass after about 11,800 orders, with payouts made during the load test |
+| Automated tests | ✅ **112 Playwright tests, all passing** (API, desktop UI, mobile UI). The original brief called for 500; the remaining tests are listed under Roadmap |
+
+## Run it locally
 
 You need Node 22+, PostgreSQL 16 and Google Chrome.
 
@@ -15,88 +83,61 @@ psql -U postgres -c "CREATE DATABASE market OWNER market;"
 psql -U postgres -c "CREATE DATABASE market_test OWNER market;"
 
 npm install
-npm run setup        # reset schema, seed 8 shops × 25 products, build the web app
-npm start            # http://localhost:3000  (2 API worker processes)
+npm run setup        # create tables, seed 8 shops × 25 products, build the web app
+npm start            # http://localhost:3000
 ```
-
-Open in Chrome:
 
 | Page | URL | Sign in with |
 |---|---|---|
-| Shopper | http://localhost:3000/ | — |
+| Shop | http://localhost:3000/ | — |
 | Seller | http://localhost:3000/seller | `seller1@market.test` … `seller8@market.test`, or create a new seller |
-| Admin | http://localhost:3000/admin | `admin@market.test` |
+| Admin | http://localhost:3000/admin | `admin@market.test` (plus `ADMIN_PASSWORD` if you set one) |
 
-Sign-in is **demo only**: email, no password. Test cards: `4242 4242 4242 4242` works, `4000 0000 0000 0002` is declined.
+Test cards: `4242 4242 4242 4242` succeeds, `4000 0000 0000 0002` is declined.
 
-Mobile layout: open Chrome DevTools → device toolbar (Ctrl+Shift+M), or run `npx tsx scripts/screenshots.ts` to save desktop and mobile screenshots of every page.
-
-## Commands
+### Commands
 
 | Command | What it does |
 |---|---|
-| `npm run setup` | Reset DB, seed demo data, build frontend |
-| `npm run db:migrate` | Runs on every deploy. Creates tables + demo data if the database is empty; keeps your data otherwise. If `DEMO_DATA_VERSION` in `server/db/seedData.ts` is raised, the next deploy rebuilds the database once (**deletes all data**) |
-| `npm start` | Start the API + web app with 2 worker processes (`WORKERS=n` to change) |
-| `npm run load` | 2,000-shopper load test, then checks p95, oversell and reconciliation. Exits 1 if any target fails |
-| `npm test` | Playwright: API tests + UI tests on desktop and mobile (uses the `market_test` DB on port 3100) |
+| `npm run setup` | Reset the database, seed demo data, build the frontend |
+| `npm start` | Start the API and web app (2 worker processes; `WORKERS=n` to change) |
+| `npm test` | Run all Playwright tests (separate `market_test` database, port 3100) |
+| `npm run load` | 2,000-shopper load test; exits 1 if any target fails |
+| `npm run db:migrate` | Runs on every deploy. Creates tables and demo data if the database is empty and keeps your data otherwise. Raising `DEMO_DATA_VERSION` in `server/db/seedData.ts` rebuilds the database once on the next deploy (**deletes all data**) |
 | `npm run typecheck` | TypeScript check |
 
-Load test settings (env vars): `SHOPPERS` (2000), `DURATION_S` (60), `RAMP_S` (10, shoppers arrive spread over this), `THINK_MIN_MS`/`THINK_MAX_MS` (500/1500), `HOT_STOCK` (40).
+Load test settings (env vars): `SHOPPERS` (2000), `DURATION_S` (60), `RAMP_S` (10), `THINK_MIN_MS`/`THINK_MAX_MS` (500/1500), `HOT_STOCK` (40). The test fails if p95 ≥ 200 ms, any shopper never connects, network errors exceed 0.1% of requests, any 5xx occurs, stock goes negative, or the books don't reconcile.
 
-The load test fails if: p95 ≥ 200 ms, any shopper never manages to connect, network errors exceed 0.1% of requests, any 5xx happens, stock goes negative, or the books don't reconcile. Network errors are broken down by type (`network_error_types`) so you can see what went wrong.
+## Deploy (Render, free)
 
-## Deploy to Render (free)
+`render.yaml` creates a web service and a Postgres database on Render's free plan, in the Singapore region.
 
-The repo includes `render.yaml`, which creates a web service and a Postgres database on Render's free plan (Singapore region).
+1. Push the repo to GitHub (private is fine).
+2. On render.com: **New → Blueprint**, then pick the repo.
+3. Enter a strong `ADMIN_PASSWORD` when asked.
+4. Click **Deploy Blueprint**. Every later `git push` to `main` redeploys automatically and keeps your data.
 
-1. Push this folder to a **private** GitHub repository.
-2. On render.com: **New → Blueprint**, connect GitHub, pick the repo.
-3. When asked for `ADMIN_PASSWORD`, enter a strong password. The admin page needs it to sign in.
-4. Click **Apply**. The first deploy takes about 5 minutes. On first start, `npm run db:migrate` creates the tables and the demo shops. Later deploys keep your data.
+Free-plan limits: the server sleeps after 15 idle minutes, and the free database is deleted after 30 days unless upgraded.
 
-Free-plan limits: the site sleeps after 15 minutes without visitors (the next visit takes ~1 minute to wake it), and the free database is deleted after 30 days unless you upgrade.
-
-Seller sign-in is still email-only (demo). Anyone can sign in as a demo seller and "pay out" fake money. Payments are simulated; no real card is ever charged.
-
-## How the hard parts work
-
-**Stock never oversells.** Checkout calls one Postgres function, `place_order()`, in a single round trip. It locks the cart's product rows in id order (so two checkouts can't deadlock), re-checks stock, and only then subtracts it. If any line is short, nothing is written. The `stock` column also has `CHECK (stock >= 0)` as a final guard. It uses `FOR NO KEY UPDATE` so shoppers adding the same product to their carts aren't blocked while a checkout holds the row.
-
-**Payouts reconcile to the cent.** All money is integer cents, never floats. Every sale writes double-entry ledger rows that add up to zero: `customer_payments` (−total), `platform_fees` (+fee), `seller:<id>` (+net). Fee = floor(10% of each line), and the seller gets the rest, so fee + net always equals the line. A payout locks the shop row (so two payout clicks can't both pay) and moves the whole balance to `payouts_sent`. `GET /api/admin/reconcile` checks 7 invariants, including that every seller's ledger balance = what they earned − what they were paid out, and that every product's stock = units received − units sold.
-
-**No double charges.** Each checkout carries an idempotency key with a unique constraint. A retry or double-click gets back the original order.
-
-**Speed.** Analytics events are buffered and written once a second in one insert. Cart writes use a separate connection pool that doesn't wait for the disk flush on commit (losing the last few cart edits in a crash is acceptable; orders, payments and payouts always flush). The API runs as a Node cluster.
-
-## Current status against the "Done when" targets
-
-Measured in a 2-CPU cloud sandbox, with the load generator, API and Postgres all sharing those 2 CPUs:
-
-| Target | Status |
-|---|---|
-| 2,000 shoppers, ≤1,000 connections per process | ✅ 2 generator processes × 1,000 connections |
-| p95 under 200 ms | ✅ p95 125–176 ms across runs (p50 ~7–10 ms, ~2,200 req/s, 0 errors, 0 server errors). Close to the limit on 2 CPUs; expect more headroom on a normal laptop |
-| Stock never oversells | ✅ the scarce product hits exactly 0 under load; race tests (e.g. 40 buyers for 10 units → exactly 10 win) |
-| Payouts reconcile to the cent | ✅ all 7 checks pass after ~11,800 orders and payouts made during the run |
-| 500 Playwright tests pass | ⚠️ **102 tests, all passing.** The rest still need to be written (see below) |
-
-## What's left to do
-
-- **Tests: 102 → 500.** Good next areas: search ranking and pagination edge cases, the seller product edit form, admin suspend/re-approve flows, mobile versions of the seller/admin forms, payment edge cases, accessibility checks, and the API's error responses for every route.
-- **Real auth** (passwords or OAuth, CSRF protection) before anything goes beyond localhost.
-- Product images, order history for shoppers, refunds (a refund would be a reversing ledger entry).
-- Clean up abandoned carts on a schedule.
-
-## Layout
+## Project layout
 
 ```
 server/            Fastify API
   db/schema.sql    tables, constraints, place_order() checkout function
-  routes/          shopper.ts, seller.ts, admin.ts (incl. reconcile + analytics), auth.ts
+  db/migrate.ts    safe-on-every-deploy database setup
+  routes/          shopper.ts, seller.ts, admin.ts (reconcile + analytics), auth.ts
   cluster.ts       multi-process start
-web/src/           React app: pages/Shopper.tsx, Seller.tsx, Admin.tsx
-loadgen/           run.ts (orchestrator + checks), worker.ts (1 process = ≤1,000 shoppers)
-tests/             Playwright: api/*.spec.ts, ui/*.spec.ts (runs on desktop + mobile)
+web/src/           React app: pages/Shopper.tsx, Seller.tsx, Admin.tsx, Login.tsx; ui.tsx (shared visuals)
+loadgen/           run.ts (orchestrator + target checks), worker.ts (1 process = up to 1,000 shoppers)
+tests/             Playwright: api/*.spec.ts, ui/*.spec.ts (desktop + mobile)
 scripts/           screenshots.ts
+docs/              README screenshots
+render.yaml        Render deployment blueprint
 ```
+
+## Known limitations and roadmap
+
+- **Seller sign-in is email-only** (demo). Anyone can sign in as a demo seller. Real passwords or OAuth would come before real use.
+- **Payments are simulated.** A real payment provider would replace `server/money.ts`.
+- **Tests:** extend from 112 toward the brief's 500, covering search and pagination edge cases, seller and admin forms on mobile, error responses for every route, and accessibility.
+- Product images, shopper order history, refunds (as reversing ledger entries), and scheduled clean-up of abandoned carts.
