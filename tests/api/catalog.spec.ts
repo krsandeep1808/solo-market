@@ -66,3 +66,16 @@ test('sold-out products are listed after in-stock ones', async ({ request }) => 
   const firstSoldOut = rows.findIndex((r: any) => r.stock === 0);
   if (firstSoldOut >= 0) for (const r of rows.slice(firstSoldOut)) expect(r.stock).toBe(0);
 });
+
+test('home listing mixes shops instead of showing one shop first', async ({ request }) => {
+  const rows = await (await request.get('/api/products?limit=8')).json();
+  expect(new Set(rows.map((r: any) => r.shop_slug)).size).toBeGreaterThan(4);
+});
+
+test("a newly approved shop's product appears on the first page", async ({ request }) => {
+  const { freshSeller, newProduct } = await import('../helpers.ts');
+  const s = await freshSeller(request);
+  const p = await newProduct(request, s.token, 999, 5, 'Brand New Vase');
+  const rows = await (await request.get('/api/products?limit=24')).json();
+  expect(rows.map((r: any) => r.id)).toContain(p.id);
+});

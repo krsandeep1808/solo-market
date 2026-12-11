@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test';
-import { freshSeller, newProduct } from '../helpers.ts';
+import { freshSeller, newProduct, uid } from '../helpers.ts';
 
 test('home shows shops and products', async ({ page }) => {
   await page.goto('/');
@@ -101,4 +101,12 @@ test('home page shows in-stock products before sold-out ones', async ({ page, re
   await newProduct(request, s.token, 100, 0, 'Zero Stock Item');
   await page.goto('/');
   await expect(page.getByTestId('product-card').first()).not.toContainText('Sold out');
+});
+
+test("a newly approved seller's product appears on the home page", async ({ page, request }) => {
+  const s = await freshSeller(request);
+  const title = `Brand New Teapot ${uid()}`; // unique: desktop and mobile runs each add one
+  await newProduct(request, s.token, 1299, 5, title);
+  await page.goto('/');
+  await expect(page.getByTestId('product-card').filter({ hasText: title })).toHaveCount(1);
 });

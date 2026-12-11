@@ -45,7 +45,13 @@ export async function shopperRoutes(app: FastifyInstance) {
           `SELECT ${cols} ${base} AND p.search @@ websearch_to_tsquery('english', $1)
            ORDER BY (p.stock = 0), ts_rank(p.search, websearch_to_tsquery('english', $1)) DESC, p.id LIMIT $2 OFFSET $3`,
           [q, limit, offset])
-      : await pool.query(`SELECT ${cols} ${base} ORDER BY (p.stock = 0), p.id LIMIT $1 OFFSET $2`, [limit, offset]);
+      // No search: newest first, taking turns between shops (each shop's newest, then each
+      // shop's second-newest, …) so a new seller shows up on page one and no shop dominates.
+      : await pool.query(
+          `SELECT id, title, price_cents, stock, shop_name, shop_slug FROM (
+             SELECT ${cols}, row_number() OVER (PARTITION BY p.shop_id ORDER BY (p.stock = 0), p.id DESC) AS turn
+             ${base}) x
+           ORDER BY (stock = 0), turn, id DESC LIMIT $1 OFFSET $2`, [limit, offset]);
     return rows;
   });
 

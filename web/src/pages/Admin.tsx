@@ -77,8 +77,10 @@ function AdminHome({ onSignOut }: { onSignOut: () => void }) {
         <div className="card stat"><div className="muted small">Product views</div><div className="big-num">{f.views}</div></div>
         <div className="card stat"><div className="muted small">Add to cart</div><div className="big-num">{f.add_to_cart}</div></div>
         <div className="card stat"><div className="muted small">Checkouts</div><div className="big-num">{f.checkouts}</div></div>
-        <div className="card stat"><div className="muted small">View → buy</div>
-          <div className="big-num">{f.views ? ((100 * f.checkouts) / f.views).toFixed(1) : '0.0'}%</div></div>
+        {/* Share of add-to-cart actions that ended in a checkout. Capped at 100%: orders can be
+            placed without a tracked add-to-cart (e.g. through the API), which would push it over. */}
+        <div className="card stat"><div className="muted small">Cart → buy</div>
+          <div className="big-num">{f.add_to_cart ? Math.min(100, (100 * f.checkouts) / f.add_to_cart).toFixed(1) : '0.0'}%</div></div>
       </div>
       <h3>Sales by shop</h3>
       <div className="bars" data-testid="shop-bars">
