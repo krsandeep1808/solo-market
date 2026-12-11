@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { api, explain, loadCart, money, resetCart } from '../api.ts';
-import { CATEGORY_CHIPS, Icon, ProductArt, cartChanged, initials } from '../ui.tsx';
+import { CATEGORY_CHIPS, Icon, ProductArt, cartChanged, initials, plural } from '../ui.tsx';
 
 type Product = { id: number; title: string; price_cents: number; stock: number; shop_name?: string; shop_slug?: string; description?: string };
 
@@ -69,7 +69,7 @@ export function Home() {
             {shops.map((s) => (
               <Link key={s.id} to={`/shops/${s.slug}`} className="shop-card" data-testid="shop-link">
                 <span className="avatar">{initials(s.name)}</span>
-                <span><b>{s.name}</b><span className="muted small block">{s.product_count} products</span></span>
+                <span><b>{s.name}</b><span className="muted small block">{plural(s.product_count, 'product')}</span></span>
               </Link>
             ))}
           </div>
@@ -104,7 +104,7 @@ export function ShopPage() {
         <div>
           <h1 className="display-sm" data-testid="shop-name">{shop.name}</h1>
           <p className="muted">{shop.description}</p>
-          <span className="pill">{shop.products.length} products</span>
+          <span className="pill">{plural(shop.products.length, 'product')}</span>
         </div>
       </section>
       <div className="grid">{shop.products.map((p: Product) => <ProductCard key={p.id} p={{ ...p, shop_name: undefined }} />)}</div>

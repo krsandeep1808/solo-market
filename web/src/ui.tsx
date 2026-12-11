@@ -69,3 +69,6 @@ export function initials(name: string) {
 
 /** Tell the header's cart badge to refresh. */
 export const cartChanged = () => window.dispatchEvent(new Event('cart-changed'));
+
+/** "1 product", "25 products". */
+export const plural = (n: number, word: string) => `${n} ${word}${n === 1 ? '' : 's'}`;

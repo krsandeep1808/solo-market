@@ -2,6 +2,12 @@
 
 CREATE EXTENSION IF NOT EXISTS pgcrypto;
 
+-- Small key/value table for app housekeeping (e.g. which version of the demo data is loaded).
+CREATE TABLE app_meta (
+  key    TEXT PRIMARY KEY,
+  value  TEXT NOT NULL
+);
+
 CREATE TABLE users (
   id          BIGSERIAL PRIMARY KEY,
   email       TEXT NOT NULL UNIQUE,

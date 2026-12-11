@@ -36,7 +36,7 @@ Mobile layout: open Chrome DevTools → device toolbar (Ctrl+Shift+M), or run `n
 | Command | What it does |
 |---|---|
 | `npm run setup` | Reset DB, seed demo data, build frontend |
-| `npm run db:migrate` | Create tables + demo data only if the database is empty (safe on every deploy) |
+| `npm run db:migrate` | Runs on every deploy. Creates tables + demo data if the database is empty; keeps your data otherwise. If `DEMO_DATA_VERSION` in `server/db/seedData.ts` is raised, the next deploy rebuilds the database once (**deletes all data**) |
 | `npm start` | Start the API + web app with 2 worker processes (`WORKERS=n` to change) |
 | `npm run load` | 2,000-shopper load test, then checks p95, oversell and reconciliation. Exits 1 if any target fails |
 | `npm test` | Playwright: API tests + UI tests on desktop and mobile (uses the `market_test` DB on port 3100) |

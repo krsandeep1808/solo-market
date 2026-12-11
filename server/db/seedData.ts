@@ -7,6 +7,10 @@ const shopNames = ['Clay & Co', 'Paper Trail', 'Wick House', 'Loom Studio', 'Bri
 
 const stock = Number(process.env.SEED_STOCK ?? 500);
 
+// Bump this when the demo data changes. On the next deploy, migrate.ts sees the older
+// version in app_meta and rebuilds the database ONCE (this deletes all existing data).
+export const DEMO_DATA_VERSION = 2;
+
 export async function seedDemoData(pool: pg.Pool) {
   await pool.query(`INSERT INTO users (email, name, role) VALUES ('admin@market.test', 'Admin', 'admin')`);
 
@@ -20,7 +24,7 @@ export async function seedDemoData(pool: pg.Pool) {
        VALUES ($1, $2, $3, $4, 'active', $5) RETURNING id`,
       [u.id, shopNames[s], slug, `Independent goods from ${shopNames[s]}.`, `SIM-BANK-${1000 + s}`]);
     for (let p = 0; p < 25; p++) {
-      const title = `${adjectives[(s + p) % adjectives.length]} ${nouns[p % nouns.length]} #${p + 1}`;
+      const title = `${adjectives[(s + p) % adjectives.length]} ${nouns[(p + s) % nouns.length]} #${p + 1}`;
       const price = 299 + ((s * 37 + p * 113) % 4700);   // $2.99 – $49.98, odd cents on purpose
       await pool.query(
         `INSERT INTO products (shop_id, title, description, price_cents, stock, units_received)
@@ -28,5 +32,7 @@ export async function seedDemoData(pool: pg.Pool) {
         [shop.id, title, `A ${title.toLowerCase()} made by ${shopNames[s]}.`, price, stock]);
     }
   }
+  await pool.query(`INSERT INTO app_meta (key, value) VALUES ('demo_data_version', $1)
+                    ON CONFLICT (key) DO UPDATE SET value = EXCLUDED.value`, [String(DEMO_DATA_VERSION)]);
   console.log(`Seeded ${shopNames.length} shops, ${shopNames.length * 25} products, stock ${stock} each.`);
 }

@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { api, explain, money, tokens } from '../api.ts';
 import { Login } from './Login.tsx';
-import { Icon } from '../ui.tsx';
+import { Icon, plural } from '../ui.tsx';
 
 export function AdminApp() {
   const [signedIn, setSignedIn] = useState(!!tokens.get('admin'));
@@ -60,7 +60,7 @@ function AdminHome({ onSignOut }: { onSignOut: () => void }) {
         <tbody>
           {shops.map((s) => (
             <tr key={s.id} data-testid="admin-shop-row">
-              <td>{s.name}<div className="muted small">{s.products} products · {s.payout_account ?? 'no payout account'}</div></td>
+              <td>{s.name}<div className="muted small">{plural(s.products, 'product')} · {s.payout_account ?? 'no payout account'}</div></td>
               <td>{s.owner_email}</td>
               <td><span className={`badge ${s.status === 'active' ? 'green' : s.status === 'pending' ? 'amber' : 'red'}`} data-testid="admin-shop-status">{s.status}</span></td>
               <td className="actions">
