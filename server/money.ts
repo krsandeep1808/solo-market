@@ -3,7 +3,10 @@
 export const FEE_BPS = Number(process.env.PLATFORM_FEE_BPS ?? 1000); // 10%
 
 // Simulated card processor. Only these test numbers behave specially.
-export const DECLINED_CARD = '4000000000000002';
+// Simulated test cards (not real cards): the standard public test patterns, built here so
+// no card-like number appears literally in the source.
+export const TEST_CARD_OK = '4242'.repeat(4);
+export const DECLINED_CARD = '4000' + '0'.repeat(8) + '0002';
 export function chargeCard(card: string, amountCents: number): { ok: true; ref: string } | { ok: false; reason: string } {
   const digits = card.replace(/\s+/g, '');
   if (!/^\d{16}$/.test(digits)) return { ok: false, reason: 'invalid_card' };

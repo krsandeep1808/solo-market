@@ -93,7 +93,7 @@ npm start            # http://localhost:3000
 | Seller | http://localhost:3000/seller | `seller1@market.test` … `seller8@market.test`, or create a new seller |
 | Admin | http://localhost:3000/admin | `admin@market.test` (plus `ADMIN_PASSWORD` if you set one) |
 
-Test cards: `4242 4242 4242 4242` succeeds, `4000 0000 0000 0002` is declined.
+Payments are simulated. The checkout page comes pre-filled with a test card that succeeds and shows the test card that is declined (both defined in `server/money.ts`). No real card numbers are used anywhere.
 
 ### Commands
 

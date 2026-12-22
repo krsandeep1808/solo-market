@@ -1,4 +1,5 @@
 import pg from 'pg';
+import { localDbUrl } from './url.ts';
 
 // BIGINT columns come back as strings by default; our sums fit safely in JS numbers.
 pg.types.setTypeParser(20, (v) => Number(v));
@@ -10,7 +11,7 @@ pg.types.setTypeParser(1016 as any, (v) => (parseTextArray(v) as string[]).map(N
 const ssl = process.env.PGSSL === '1' ? { rejectUnauthorized: false } : undefined;
 
 export const pool = new pg.Pool({
-  connectionString: process.env.DATABASE_URL ?? 'postgres://market:market@localhost:5432/market',
+  connectionString: process.env.DATABASE_URL ?? localDbUrl('market'),
   max: Number(process.env.PG_POOL_MAX ?? 40),
   ssl,
 });
@@ -19,7 +20,7 @@ export const pool = new pg.Pool({
 // waiting for the disk flush on commit, so a crash could lose the last few cart edits —
 // never an order, payment or payout, which always go through the durable `pool`.
 export const fastPool = new pg.Pool({
-  connectionString: process.env.DATABASE_URL ?? 'postgres://market:market@localhost:5432/market',
+  connectionString: process.env.DATABASE_URL ?? localDbUrl('market'),
   max: Number(process.env.PG_FAST_POOL_MAX ?? 10),
   options: '-c synchronous_commit=off',
   ssl,

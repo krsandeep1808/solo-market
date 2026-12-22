@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test';
-import { freshSeller, newProduct, uid } from '../helpers.ts';
+import { DECLINED_CARD, freshSeller, newProduct, uid } from '../helpers.ts';
 
 test('home shows shops and products', async ({ page }) => {
   await page.goto('/');
@@ -51,7 +51,7 @@ test('declined card shows an error and keeps the cart', async ({ page }) => {
   await page.goto('/products/4');
   await page.getByTestId('add-to-cart').click();
   await page.getByTestId('checkout-email').fill('ui@test.dev');
-  await page.getByTestId('checkout-card').fill('4000 0000 0000 0002');
+  await page.getByTestId('checkout-card').fill(DECLINED_CARD);
   await page.getByTestId('place-order').click();
   await expect(page.getByTestId('error')).toContainText('declined');
   await expect(page.getByTestId('cart-row')).toHaveCount(1);

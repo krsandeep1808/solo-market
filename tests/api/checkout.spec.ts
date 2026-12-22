@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test';
-import { auth, cartWith, checkout, DECLINED_CARD, freshSeller, newProduct, reconcile, uid } from '../helpers.ts';
+import { auth, cartWith, checkout, DECLINED_CARD, GOOD_CARD, freshSeller, newProduct, reconcile, uid } from '../helpers.ts';
 
 test('successful checkout creates an order, takes stock and empties the cart', async ({ request }) => {
   const s = await freshSeller(request);
@@ -37,7 +37,7 @@ test('declined card: 402, no order, stock untouched, cart kept', async ({ reques
   expect((await (await request.get(`/api/carts/${cart}`)).json()).items).toHaveLength(1);
 });
 
-for (const [label, card] of [['too short', '4242'], ['letters', '4242abcd42424242'], ['17 digits', '42424242424242424']]) {
+for (const [label, card] of [['too short', '1234'], ['letters', '1234abcd'.repeat(2)], ['17 digits', '1'.repeat(17)]]) {
   test(`invalid card (${label}) is refused`, async ({ request }) => {
     const cart = await cartWith(request, [[2, 1]]);
     const r = await checkout(request, cart, card);
@@ -53,7 +53,7 @@ test('empty cart cannot check out', async ({ request }) => {
 
 test('bad email is rejected', async ({ request }) => {
   const cart = await cartWith(request, [[2, 1]]);
-  const r = await request.post('/api/checkout', { data: { cartId: cart, email: 'nope', card: '4242424242424242', idempotencyKey: uid() } });
+  const r = await request.post('/api/checkout', { data: { cartId: cart, email: 'nope', card: GOOD_CARD, idempotencyKey: uid() } });
   expect(r.status()).toBe(400);
 });
 

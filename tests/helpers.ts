@@ -1,8 +1,9 @@
 import type { APIRequestContext } from '@playwright/test';
 
 export const uid = () => Math.random().toString(36).slice(2, 10);
-export const GOOD_CARD = '4242424242424242';
-export const DECLINED_CARD = '4000000000000002';
+import { TEST_CARD_OK, DECLINED_CARD } from '../server/money.ts';
+export const GOOD_CARD = TEST_CARD_OK;
+export { DECLINED_CARD };
 
 export async function login(request: APIRequestContext, email: string) {
   const r = await request.post('/api/auth/login', { data: { email, password: process.env.ADMIN_PASSWORD } });

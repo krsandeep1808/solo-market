@@ -1,8 +1,9 @@
 import { defineConfig, devices } from '@playwright/test';
+import { localDbUrl } from './server/db/url.ts';
 
 // Tests run against a separate database (market_test) on port 3100, reset and seeded at start.
 const PORT = 3100;
-const DATABASE_URL = process.env.TEST_DATABASE_URL ?? 'postgres://market:market@localhost:5432/market_test';
+const DATABASE_URL = process.env.TEST_DATABASE_URL ?? localDbUrl('market_test');
 
 export default defineConfig({
   testDir: 'tests',

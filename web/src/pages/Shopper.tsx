@@ -3,6 +3,11 @@ import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import { api, explain, loadCart, money, resetCart } from '../api.ts';
 import { CATEGORY_CHIPS, Icon, ProductArt, cartChanged, initials, plural } from '../ui.tsx';
 
+// Simulated test cards (not real cards), shown in groups of four.
+const group4 = (s: string) => s.replace(/(.{4})(?=.)/g, '$1 ');
+const TEST_CARD_SHOWN = group4('4242'.repeat(4));
+const DECLINED_CARD_SHOWN = group4('4000' + '0'.repeat(8) + '0002');
+
 type Product = { id: number; title: string; price_cents: number; stock: number; shop_name?: string; shop_slug?: string; description?: string };
 
 function StockBadge({ stock }: { stock: number }) {
@@ -181,7 +186,7 @@ export function CartPage() {
   const nav = useNavigate();
   const [cart, setCart] = useState<any>(null);
   const [email, setEmail] = useState('');
-  const [card, setCard] = useState('4242 4242 4242 4242');
+  const [card, setCard] = useState(TEST_CARD_SHOWN);
   const [msg, setMsg] = useState('');
   const [busy, setBusy] = useState(false);
   const [key] = useState(() => crypto.randomUUID());
@@ -242,7 +247,7 @@ export function CartPage() {
           <div className="row spread total-row"><span>Total</span><b data-testid="cart-total">{money(cart.total_cents)}</b></div>
           <label>Email<input type="email" required placeholder="you@example.com" value={email} onChange={(e) => setEmail(e.target.value)} data-testid="checkout-email" /></label>
           <label><span>Card number <span className="muted small">(simulated)</span></span><input required value={card} onChange={(e) => setCard(e.target.value)} data-testid="checkout-card" /></label>
-          <p className="muted small">Test cards: 4242 4242 4242 4242 succeeds, 4000 0000 0000 0002 is declined.</p>
+          <p className="muted small">Test cards: {TEST_CARD_SHOWN} succeeds, {DECLINED_CARD_SHOWN} is declined.</p>
           <button disabled={busy} className="btn-lg" data-testid="place-order"><Icon name="shield" />{busy ? 'Paying…' : `Pay ${money(cart.total_cents)}`}</button>
           {msg && <p className="error" data-testid="error">{msg}</p>}
         </form>

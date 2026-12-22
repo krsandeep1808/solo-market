@@ -3,6 +3,7 @@
 // connection when it arrives and reuses it, so connections open gradually during the
 // ramp-up instead of in bursts (Windows refuses bursts of new connections).
 import { Client } from 'undici';
+import { TEST_CARD_OK } from '../server/money.ts';
 
 const BASE = process.env.BASE_URL ?? 'http://localhost:3000';
 const SHOPPERS = Number(process.env.SHOPPERS ?? 1000);
@@ -83,7 +84,7 @@ async function runShopper(conn: Client) {
     await sleep(rand(THINK_MIN, THINK_MAX));
     if (Math.random() < 0.6) {
       const r = await call(conn, 'POST', '/api/checkout', {
-        cartId, email: `shopper${WORKER_ID}@load.test`, card: '4242424242424242', idempotencyKey: crypto.randomUUID() });
+        cartId, email: `shopper${WORKER_ID}@load.test`, card: TEST_CARD_OK, idempotencyKey: crypto.randomUUID() });
       if (r.code === 201) orders++;
       else if (r.code === 409) { soldOut++; await call(conn, 'PUT', `/api/carts/${cartId}/items`, { productId: pick, qty: 0 }); }
       await sleep(rand(THINK_MIN, THINK_MAX));
